@@ -1,0 +1,48 @@
+import streamlit as st
+from datetime import datetime, timedelta
+import pandas as pd
+
+# إعدادات الصفحة لتظهر كتطبيق موبايل
+st.set_page_config(page_title="BA Control Board", layout="centered")
+
+st.title("🚨 BA CONTROL BOARD")
+st.subheader("لوحة مراقبة أجهزة التنفس")
+
+# مخزن البيانات (في الذاكرة المؤقتة للمتصفح)
+if 'data' not in st.session_state:
+    st.session_state.data = []
+
+# خانات الإدخال
+with st.form("add_entry"):
+    name = st.text_input("اسم الفرد")
+    col1, col2 = st.columns(2)
+    size = col1.number_input("حجم الأسطوانة (L)", value=9)
+    pressure = col2.number_input("الضغط (Bar)", value=300)
+    
+    submit = st.form_submit_button("إضافة فرد جديد")
+    
+    if submit and name:
+        duration = (size * pressure / 40) - 10
+        in_time = datetime.now()
+        out_time = in_time + timedelta(minutes=duration)
+        
+        st.session_state.data.append({
+            "الاسم": name,
+            "الدخول": in_time.strftime("%I:%M %p"),
+            "الخروج": out_time.strftime("%I:%M %p"),
+            "الحالة": "✅ آمن",
+            "obj_time": out_time
+        })
+
+# عرض الجدول بشكل شيك
+if st.session_state.data:
+    for i, item in enumerate(st.session_state.data):
+        if datetime.now() > item['obj_time']:
+            st.session_state.data[i]['الحالة'] = "🚨 اخرج فوراً"
+            st.error(f"تنبيه: {item['الاسم']} انتهى وقته!")
+    
+    df = pd.DataFrame(st.session_state.data).drop(columns=['obj_time'])
+    st.table(df)
+
+if st.button("تحديث اللوحة"):
+    st.rerun()
